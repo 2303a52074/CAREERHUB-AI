@@ -17,21 +17,12 @@
     .lc-stat { border:1px solid var(--border-subtle); background:rgba(7,17,31,.6); border-radius:10px; padding:.9rem; }
     .lc-stat strong { display:block; font-size:1.35rem; color:#f5f8ff; }
     .lc-stat span { color:var(--text-muted); font-size:.78rem; }
-    .lc-profile-form { display:flex; flex-wrap:wrap; gap:.6rem; margin-top:.8rem; }
-    .lc-profile-form input { flex:1 1 220px; min-height:42px; border:1px solid var(--border-subtle); border-radius:8px; padding:.6rem .75rem; background:#081523; color:#fff; }
-    .lc-button { min-height:40px; border:1px solid #287b9b; border-radius:8px; padding:.55rem .85rem; background:#0b4560; color:#eefaff; cursor:pointer; font:600 .84rem Inter,sans-serif; }
-    .lc-button:hover:not(:disabled) { background:#126283; }
-    .lc-button:disabled { opacity:.55; cursor:not-allowed; }
-    .lc-message { margin-top:.75rem; min-height:1.2em; font-size:.85rem; }
-    .lc-message[data-kind="error"] { color:#ffb4b4; }
-    .lc-message[data-kind="success"] { color:#91e7ca; }
     .lc-list { display:grid; gap:.65rem; margin-top:.8rem; }
     .lc-row { display:flex; justify-content:space-between; align-items:center; gap:1rem; border:1px solid var(--border-subtle); border-radius:9px; padding:.8rem; background:rgba(7,17,31,.45); }
     .lc-row strong { color:#eef5ff; }
     .lc-row small { display:block; margin-top:.2rem; color:var(--text-muted); }
     .lc-row a,.lc-link { color:#79d8f1; font-weight:650; }
-    .lc-row a:focus-visible,.lc-link:focus-visible,.lc-button:focus-visible,.lc-profile-form input:focus-visible { outline:3px solid rgba(56,189,248,.55); outline-offset:2px; }
-    .lc-note { border-left:3px solid #d5a750; padding:.75rem .9rem; background:rgba(114,77,18,.16); color:#e7d2a4; font-size:.84rem; line-height:1.55; }
+    .lc-row a:focus-visible,.lc-link:focus-visible { outline:3px solid rgba(56,189,248,.55); outline-offset:2px; }
     @media (max-width:680px) { .lc-grid { grid-template-columns:1fr; } .lc-row { align-items:flex-start; } }
   </style>
 </head>
@@ -41,21 +32,6 @@
     <div class="main-wrapper">
       <div id="header-container"></div>
       <main class="page-container leetcode-page">
-        <section class="lc-card">
-          <h2>LeetCode public profile</h2>
-          <p class="lc-muted">Save a public profile link to keep it handy. We do not request LeetCode credentials, scrape profile pages, or claim that a username has been verified.</p>
-          <div class="lc-note" role="note">LeetCode has no documented public statistics API, and no authorized data provider is configured. Automatic statistics, topic breakdowns, and recent LeetCode submissions are unavailable; sync will report this rather than invent data.</div>
-          <form id="profileForm" class="lc-profile-form">
-            <label for="leetcodeUsername" class="hidden">LeetCode username</label>
-            <input id="leetcodeUsername" name="username" maxlength="39" autocomplete="off" placeholder="LeetCode username" pattern="[A-Za-z0-9_\-]{1,39}">
-            <button type="submit" class="lc-button" id="saveProfileButton">Save profile link</button>
-            <button type="button" class="lc-button" id="syncButton">Sync progress</button>
-            <button type="button" class="lc-button" id="disconnectButton">Remove link</button>
-          </form>
-          <p id="profileMessage" class="lc-message" role="status" aria-live="polite"></p>
-          <a id="officialProfileLink" class="lc-link" href="#" target="_blank" rel="noopener noreferrer" hidden>Open saved LeetCode profile ↗</a>
-        </section>
-
         <section class="lc-card" aria-labelledby="careerHubStatsHeading">
           <h2>LeetCode account statistics</h2>
           <p class="lc-muted">Not available: no verified public statistics source is configured.</p>
@@ -123,14 +99,6 @@
       const token = localStorage.getItem('token');
       const authHeaders = token ? { Authorization: `Bearer ${token}` } : {};
       const $ = id => document.getElementById(id);
-      let profileLink = null;
-      let busy = false;
-      let savedProfile = false;
-
-      function setMessage(message, kind = '') {
-        $('profileMessage').textContent = message;
-        $('profileMessage').dataset.kind = kind;
-      }
 
       async function api(url, options = {}) {
         const response = await fetch(url, {
@@ -145,29 +113,6 @@
           throw error;
         }
         return data;
-      }
-
-      function updateProfileControls() {
-        $('syncButton').disabled = busy || !savedProfile;
-        $('disconnectButton').disabled = busy || !savedProfile;
-        $('saveProfileButton').disabled = busy;
-      }
-
-      function renderProfile(profile) {
-        profileLink = profile.profileUrl || null;
-        savedProfile = Boolean(profile.username);
-        $('leetcodeUsername').value = profile.username || '';
-        const link = $('officialProfileLink');
-        if (profileLink && /^https:\/\/leetcode\.com\/u\/[A-Za-z0-9_-]+\/$/.test(profileLink)) {
-          link.href = profileLink;
-          link.hidden = false;
-          setMessage('Profile link saved; username and profile availability are not verified.', '');
-        } else {
-          link.hidden = true;
-          link.removeAttribute('href');
-          setMessage('No LeetCode profile link saved.', '');
-        }
-        updateProfileControls();
       }
 
       function renderRecommendations(problems, attempts, targetRole) {
@@ -250,18 +195,10 @@
 
       async function loadPage() {
         if (!token) {
-          setMessage('Sign in to save your profile link and view private CareerHub practice history.', 'error');
           $('targetRoleContext').textContent = 'Sign in to load saved coding practice history.';
           $('recommendationList').textContent = 'Sign in to load the problem catalog.';
           $('recentSubmissions').textContent = 'Sign in to load saved submissions.';
-          updateProfileControls();
           return;
-        }
-        try {
-          const profile = await api('/api/coding/leetcode/profile');
-          renderProfile(profile);
-        } catch (error) {
-          setMessage(error.message, 'error');
         }
         let stats = null;
         let submissions = [];
@@ -320,65 +257,6 @@
           $('recentSubmissions').textContent = 'Saved submissions could not be loaded.';
         }
       }
-
-      $('profileForm').addEventListener('submit', async event => {
-        event.preventDefault();
-        if (busy) return;
-        const username = $('leetcodeUsername').value.trim();
-        if (!/^[A-Za-z0-9_-]{1,39}$/.test(username)) {
-          setMessage('Enter a username containing only letters, numbers, underscores, or hyphens.', 'error');
-          return;
-        }
-        busy = true;
-        updateProfileControls();
-        setMessage('Saving your public profile link…');
-        try {
-          const profile = await api('/api/coding/leetcode/profile', {
-            method: 'PUT',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ username })
-          });
-          renderProfile(profile);
-          setMessage(profile.message, '');
-        } catch (error) {
-          setMessage(error.message, 'error');
-        } finally {
-          busy = false;
-          updateProfileControls();
-        }
-      });
-
-      $('syncButton').addEventListener('click', async () => {
-        if (busy || !savedProfile) return;
-        busy = true;
-        updateProfileControls();
-        setMessage('Checking whether an authorized synchronization provider is available…');
-        try {
-          await api('/api/coding/leetcode/sync', { method: 'POST' });
-          setMessage('LeetCode synchronization completed.', 'success');
-        } catch (error) {
-          setMessage(error.message, 'error');
-        } finally {
-          busy = false;
-          updateProfileControls();
-        }
-      });
-
-      $('disconnectButton').addEventListener('click', async () => {
-        if (busy || !savedProfile) return;
-        busy = true;
-        updateProfileControls();
-        try {
-          const result = await api('/api/coding/leetcode/profile', { method: 'DELETE' });
-          renderProfile({ username: null, profileUrl: null });
-          setMessage(result.message, 'success');
-        } catch (error) {
-          setMessage(error.message, 'error');
-        } finally {
-          busy = false;
-          updateProfileControls();
-        }
-      });
 
       loadPage();
     })();
